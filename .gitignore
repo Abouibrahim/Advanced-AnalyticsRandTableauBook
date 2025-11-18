@@ -1,0 +1,58 @@
+# R
+.Rhistory
+.RData
+.Rproj.user
+*.Rproj
+
+# Targets
+_targets/
+_targets.yaml
+
+# Data
+data/raw/*
+data/processed/*
+data/extracts/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/extracts/.gitkeep
+
+# Models
+models/*
+!models/.gitkeep
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.Renviron
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Quarto
+.quarto/
+*_files/
+*.html
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Docker
+.dockerignore
+
+# Temporary files
+tmp/
+temp/

@@ -1,0 +1,46 @@
+# Dockerfile for R Plumber API
+FROM rocker/r-ver:4.3.2
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    libcurl4-openssl-dev \
+    libssl-dev \
+    libxml2-dev \
+    libpq-dev \
+    libgit2-dev \
+    libfontconfig1-dev \
+    libharfbuzz-dev \
+    libfribidi-dev \
+    libjpeg-dev \
+    libpng-dev \
+    libtiff-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Copy package files
+COPY DESCRIPTION .
+COPY .Rprofile .
+
+# Install R packages
+RUN Rscript -e "install.packages('pak', repos = 'https://cloud.r-project.org')" && \
+    Rscript -e "pak::pkg_install(c( \
+      'tidyverse', 'plumber', 'vetiver', 'pins', 'logger', \
+      'jsonlite', 'httr2', 'arrow', 'duckdb' \
+    ))"
+
+# Copy application files
+COPY R/ R/
+COPY models/ models/
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s \
+  CMD curl -f http://localhost:8000/health || exit 1
+
+# Run API
+CMD ["Rscript", "-e", "pr <- plumber::plumb('R/api/plumber.R'); pr$run(host='0.0.0.0', port=8000)"]

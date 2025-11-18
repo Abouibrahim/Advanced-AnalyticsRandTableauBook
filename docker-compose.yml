@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # R Analytics API (Plumber)
+  analytics-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: churn-analytics-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./R:/app/R
+      - ./models:/app/models
+      - ./data:/app/data
+    environment:
+      - R_MAX_NUM_DLLS=150
+      - PLUMBER_PORT=8000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - analytics-network
+
+  # TabPy Server for Tableau Integration
+  tabpy:
+    image: tableau/tabpy:latest
+    container_name: tabpy-server
+    ports:
+      - "9004:9004"
+    volumes:
+      - ./R/tableau:/app/functions
+      - ./models:/app/models
+    environment:
+      - TABPY_PORT=9004
+      - TABPY_EVALUATE_ENABLE=true
+    restart: unless-stopped
+    networks:
+      - analytics-network
+
+  # Dashboard Server (Quarto)
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: analytics-dashboard
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./dashboards:/app/dashboards
+      - ./data:/app/data
+      - ./_targets:/app/_targets
+    restart: unless-stopped
+    networks:
+      - analytics-network
+
+  # PostgreSQL for data storage (optional)
+  postgres:
+    image: postgres:15-alpine
+    container_name: analytics-db
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=analytics
+      - POSTGRES_USER=analytics_user
+      - POSTGRES_PASSWORD=change_me_in_production
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - analytics-network
+
+  # pgAdmin for database management (optional)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@example.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    restart: unless-stopped
+    networks:
+      - analytics-network
+    depends_on:
+      - postgres
+
+networks:
+  analytics-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  pgadmin_data:

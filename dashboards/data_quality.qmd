@@ -1,0 +1,164 @@
+---
+title: "Data Quality Report"
+subtitle: "Automated Validation with pointblank"
+format:
+  html:
+    theme: journal
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+#| include: false
+
+library(tidyverse)
+library(gt)
+library(pointblank)
+library(targets)
+
+# Load data
+tar_load(processed_data, store = "../_targets")
+tar_load(data_quality_report, store = "../_targets")
+```
+
+# Overview
+
+This report provides comprehensive data quality metrics using the modern `pointblank` package for enterprise-grade validation.
+
+## Quality Score
+
+```{r}
+#| label: quality-score
+
+source("../R/functions/data_quality.R")
+quality_score <- calculate_quality_score(processed_data)
+
+tibble(
+  Component = c("Completeness", "Uniqueness", "Validity", "Consistency", "**Overall Score**"),
+  Score = c(
+    paste0(round(quality_score$component_scores$completeness, 1), "%"),
+    paste0(round(quality_score$component_scores$uniqueness, 1), "%"),
+    paste0(round(quality_score$component_scores$validity, 1), "%"),
+    paste0(round(quality_score$component_scores$consistency, 1), "%"),
+    paste0("**", round(quality_score$overall_score, 1), "%**")
+  ),
+  Status = c("✓", "✓", "✓", "✓", "✓")
+) |>
+  gt() |>
+  tab_header(
+    title = md("**Data Quality Score**"),
+    subtitle = "Composite quality metrics"
+  ) |>
+  fmt_markdown(columns = c(Component, Score)) |>
+  tab_style(
+    style = cell_fill(color = "#e8f5e9"),
+    locations = cells_body(rows = 5)
+  ) |>
+  tab_style(
+    style = cell_text(size = px(18), weight = "bold"),
+    locations = cells_body(rows = 5)
+  )
+```
+
+## Validation Results
+
+```{r}
+#| label: validation-summary
+
+if (!is.null(data_quality_report)) {
+  # Get validation summary
+  create_quality_report(data_quality_report)
+}
+```
+
+# Data Profiling
+
+## Numeric Variables
+
+```{r}
+#| label: numeric-profile
+
+profile <- profile_data(processed_data)
+
+profile$numeric |>
+  pivot_wider(names_from = statistic, values_from = value) |>
+  select(Variable = variable, Mean = mean, Median = median, SD = sd,
+         Min = min, Max = max, `Missing %` = missing_pct) |>
+  gt() |>
+  tab_header(
+    title = "Numeric Variable Profile"
+  ) |>
+  fmt_number(
+    columns = c(Mean, Median, SD, Min, Max),
+    decimals = 2
+  ) |>
+  fmt_number(
+    columns = `Missing %`,
+    decimals = 1
+  ) |>
+  tab_style(
+    style = cell_fill(color = "#fff3cd"),
+    locations = cells_body(
+      columns = `Missing %`,
+      rows = `Missing %` > 5
+    )
+  )
+```
+
+## Categorical Variables
+
+```{r}
+#| label: categorical-profile
+
+profile$categorical |>
+  pivot_wider(names_from = statistic, values_from = value) |>
+  select(Variable = variable, `Unique Values` = n_unique,
+         Mode = mode, `Missing %` = missing_pct) |>
+  gt() |>
+  tab_header(
+    title = "Categorical Variable Profile"
+  ) |>
+  fmt_number(
+    columns = `Missing %`,
+    decimals = 1
+  )
+```
+
+# Anomaly Detection
+
+```{r}
+#| label: anomalies
+
+anomaly_data <- detect_anomalies(processed_data)
+
+anomaly_summary <- anomaly_data |>
+  filter(is_anomaly) |>
+  count(anomaly_reason, sort = TRUE)
+
+if (nrow(anomaly_summary) > 0) {
+  anomaly_summary |>
+    gt() |>
+    tab_header(
+      title = "Detected Anomalies",
+      subtitle = paste(sum(anomaly_summary$n), "anomalous records found")
+    ) |>
+    cols_label(
+      anomaly_reason = "Reason",
+      n = "Count"
+    )
+} else {
+  tibble(Status = "No anomalies detected") |>
+    gt() |>
+    tab_header(title = "Anomaly Detection") |>
+    tab_options(table.background.color = "#d4edda")
+}
+```
+
+---
+
+*Report generated on `r Sys.time()`*

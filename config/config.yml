@@ -1,0 +1,52 @@
+## Configuration file for analytics platform
+
+default:
+  # Data settings
+  data:
+    sample_size: 10000
+    seed: 42
+    train_split: 0.8
+
+  # Model settings
+  model:
+    type: "xgboost"
+    cv_folds: 5
+    tuning_grid_size: 20
+
+  # API settings
+  api:
+    host: "0.0.0.0"
+    port: 8000
+    cors_enabled: true
+
+  # TabPy settings
+  tabpy:
+    host: "localhost"
+    port: 9004
+
+  # Tableau settings
+  tableau:
+    extract_format: "hyper"
+    compression: "snappy"
+
+  # Logging
+  logging:
+    level: "INFO"
+    file: "pipeline.log"
+
+development:
+  inherits: default
+  data:
+    sample_size: 1000
+  logging:
+    level: "DEBUG"
+
+production:
+  inherits: default
+  api:
+    host: "0.0.0.0"
+    port: 80
+  logging:
+    level: "WARN"
+  data:
+    sample_size: 100000
